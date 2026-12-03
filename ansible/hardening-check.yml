@@ -1,0 +1,35 @@
+---
+- name: Local Linux baseline and security hygiene check
+  hosts: local
+  gather_facts: true
+
+  vars:
+    audit_dir: /tmp/zero-trust-audit
+
+  tasks:
+    - name: Create local audit output directory
+      ansible.builtin.file:
+        path: "{{ audit_dir }}"
+        state: directory
+        mode: "0750"
+
+    - name: Record current OS and user posture summary
+      ansible.builtin.copy:
+        dest: "{{ audit_dir }}/host-summary.txt"
+        mode: "0640"
+        content: |
+          Hostname: {{ ansible_facts['hostname'] }}
+          OS Distribution: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+          Kernel: {{ ansible_facts['kernel'] }}
+          Current User: {{ ansible_facts['env']['USER'] | default('unknown') }}
+
+    - name: Check if SSH daemon service exists or is active
+      ansible.builtin.command:
+        cmd: systemctl is-active ssh
+      register: ssh_status
+      failed_when: false
+      changed_when: false
+
+    - name: Display SSH service status
+      ansible.builtin.debug:
+        msg: "SSH active status (0=active, non-zero=inactive/not installed): {{ ssh_status.rc }}"
